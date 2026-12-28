@@ -1,0 +1,62 @@
+{
+  "name": "rocksdb-typescript",
+  "version": "0.1.0",
+  "description": "Embedded byte-ordered key-value store in TypeScript with atomic writes, snapshots and RocksDB file exchange.",
+  "type": "module",
+  "keywords": [
+    "rocksdb",
+    "typescript",
+    "key-value",
+    "lsm",
+    "embedded",
+    "sst"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "rocksdb-ts": "./dist/cli.js",
+    "rocksdb-typescript": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "FEATURES.md",
+    "GUIDE.md",
+    "examples"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:reference": "npm run build && node scripts/operations-reference.mjs && node scripts/wal-reference.mjs && node scripts/sst-reference.mjs",
+    "test:package": "npm run build && node scripts/package.mjs",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "format": "prettier --write src test examples scripts/*.mjs package.json tsconfig.json",
+    "lint": "prettier --check src test examples scripts/*.mjs package.json tsconfig.json",
+    "prepack": "npm run build",
+    "test:large": "npm run build && node --max-old-space-size=64 scripts/large-import.mjs",
+    "test:crash": "npm run build && node scripts/crash.mjs"
+  },
+  "dependencies": {
+    "pure-xxhash": ">=0.1"
+  },
+  "devDependencies": {
+    "@types/node": ">=22",
+    "prettier": ">=3",
+    "typescript": ">=5.9"
+  }
+}
