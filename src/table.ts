@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { crc32c } from "./coding.js";
 import { integrity, RocksDBError } from "./common.js";
+import { sameFile } from "./files.js";
 import {
   before,
   firstIndex,
@@ -221,7 +222,11 @@ export class Table implements Source {
     return rows;
   }
 
-  verify() {
+  verify(path: string) {
+    integrity(
+      sameFile(this.fd, join(path, this.meta.file)),
+      "Table file changed since open",
+    );
     index(this.fd, this.meta);
     for (let i = 0; i < this.blocks.length; i++) this.load(i, true);
   }

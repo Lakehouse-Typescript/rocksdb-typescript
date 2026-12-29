@@ -14,7 +14,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { publishCheckpoint, syncDir } from "./files.js";
+import { publishCheckpoint, sameFile, syncDir } from "./files.js";
 import { dirname, join, resolve } from "node:path";
 import { crc32c } from "./coding.js";
 import { check, integrity, RocksDBError } from "./common.js";
@@ -384,8 +384,12 @@ export class Storage {
     }
     if (apply) this.sequence = sequence;
     else
+      // A reader can retain a torn tail from open. A writer has trimmed it
+      // and must append exactly at the last complete record.
       integrity(
-        sequence === this.sequence && validBytes === this.walBytes,
+        sequence === this.sequence &&
+          validBytes === this.walBytes &&
+          (this.readOnly || data.length === validBytes),
         "WAL changed since open",
       );
     return validBytes;
@@ -619,22 +623,28 @@ export class Storage {
 
   verify() {
     if (!this.path) return;
-    integrity(
-      existsSync(join(this.path, CATALOG)) &&
-        existsSync(join(this.path, this.wal)),
-      "Missing manifest or WAL",
-    );
-    const m = readCatalog(this.path);
-    integrity(
-      m.wal === this.wal && BigInt(m.sequence) === this.checkpointSequence,
-      "Manifest changed since open",
-    );
-    this.replay(readFileSync(join(this.path, this.wal)), false);
-    for (const f of this.families.values())
-      for (const t of f.tables) {
-        integrity(existsSync(join(this.path, t.meta.file)), "Table is missing");
-        t.verify();
-      }
+    try {
+      const wal = join(this.path, this.wal);
+      integrity(
+        existsSync(join(this.path, CATALOG)) && existsSync(wal),
+        "Missing manifest or WAL",
+      );
+      const m = readCatalog(this.path);
+      integrity(
+        m.wal === this.wal && BigInt(m.sequence) === this.checkpointSequence,
+        "Manifest changed since open",
+      );
+      if (this.walFd !== undefined)
+        integrity(sameFile(this.walFd, wal), "WAL file changed since open");
+      this.replay(readFileSync(wal), false);
+      for (const f of this.families.values())
+        for (const t of f.tables) t.verify(this.path);
+    } catch (error) {
+      // Never acknowledge more writes through a handle with known damage.
+      if (error instanceof RocksDBError && error.code === "Corruption")
+        this.failed = true;
+      throw error;
+    }
   }
 
   checkpoint(destination: string) {

@@ -1,5 +1,5 @@
 import { RocksDBError } from "./common.js";
-import { crc32c, maskCrc, readVarint } from "./coding.js";
+import { crc32c, hasMaskedCrcPrefix, maskCrc, readVarint } from "./coding.js";
 
 const BLOCK_SIZE = 32 * 1024;
 const HEADER_SIZE = 7;
@@ -212,7 +212,21 @@ export function readLog(data: Buffer): {
       );
     }
     const end = offset + HEADER_SIZE + length;
-    if (end > data.length) break;
+    if (end > data.length) {
+      // The checksum covers the tag and payload, excluding the length field.
+      // A shorter complete fragment can precede more committed records. Only
+      // scan the final partial block, and preserve the log if its length is bad.
+      if (
+        (tag === FULL || tag === LAST) &&
+        hasMaskedCrcPrefix(data.subarray(offset + 6), expected)
+      ) {
+        throw new RocksDBError(
+          "Corruption",
+          `Incorrect log fragment length at offset ${offset}`,
+        );
+      }
+      break;
+    }
     if (maskCrc(crc32c(data.subarray(offset + 6, end))) !== expected) {
       throw new RocksDBError(
         "Corruption",

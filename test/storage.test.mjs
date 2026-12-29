@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   truncateSync,
@@ -125,6 +126,38 @@ test("recovery discards only a torn final batch and appends after the last compl
   again.verifyChecksum();
 });
 
+for (const scenario of ["last batch", "earlier batch", "last fragment"]) {
+  test(`a damaged length in a complete ${scenario} preserves the WAL`, (t) => {
+    const { db, open, path } = fixture(t, { sync: true });
+    db.put("keep", "0");
+    const fragmented = scenario === "last fragment";
+    const offset = fragmented ? 32768 : db.stats().walBytes;
+    const value = Buffer.alloc(fragmented ? 40000 : 2, 65);
+    db.write(new WriteBatch().put("id", "1").put("total", value));
+    if (scenario === "earlier batch") db.put("later", "2");
+    const sequence = db.latestSequenceNumber;
+    db.close();
+
+    const wal = file(path, ".wal");
+    const original = readFileSync(wal);
+    const damaged = Buffer.from(original);
+    // Enlarge the declared length past EOF while staying inside the block.
+    damaged[offset + 5] ^= 0x20;
+    writeFileSync(wal, damaged);
+    for (const readOnly of [true, false]) {
+      assert.throws(() => open({ readOnly }), corruption);
+      assert.deepEqual(readFileSync(wal), damaged);
+    }
+    writeFileSync(wal, original);
+    const restored = open();
+    restored.verifyChecksum();
+    assert.equal(restored.latestSequenceNumber, sequence);
+    assert.deepEqual(restored.get("total"), value);
+    if (scenario === "earlier batch")
+      assert.equal(restored.getText("later"), "2");
+  });
+}
+
 for (const target of [
   "manifest",
   "wal",
@@ -166,6 +199,94 @@ for (const target of [
     },
   );
 }
+
+test("verification distinguishes growth of the active log from a torn append at open", (t) => {
+  const { db, path, open } = fixture(t, { sync: true });
+  db.put("a", "first");
+  const wal = file(path, ".wal");
+  const complete = db.stats().walBytes;
+  appendFileSync(wal, Buffer.of(5, 6, 7, 8, 9, 10));
+  assert.throws(() => db.verifyChecksum(), corruption);
+  assert.throws(() => db.put("b", "second"), { code: "IOError" });
+  db.close();
+
+  const reader = open({ readOnly: true });
+  reader.verifyChecksum();
+  assert.equal(reader.getText("a"), "first");
+  reader.close();
+  assert.equal(statSync(wal).size, complete + 6);
+  const writer = open();
+  assert.equal(statSync(wal).size, complete);
+  writer.put("b", "second");
+  writer.close();
+  assert.equal(open().getText("b"), "second");
+});
+
+test("verification catches a replaced log before a write can use its old descriptor", (t) => {
+  const { db, path, open } = fixture(t, { sync: true });
+  db.put("a", "first");
+  const wal = file(path, ".wal");
+  const data = readFileSync(wal);
+  writeFileSync(wal + ".copy", data);
+  renameSync(wal + ".copy", wal);
+  assert.throws(() => db.verifyChecksum(), corruption);
+  assert.throws(() => db.put("b", "second"), { code: "IOError" });
+  db.close();
+  assert.deepEqual(readFileSync(wal), data);
+  const writer = open();
+  writer.put("b", "second");
+  writer.close();
+  assert.deepEqual(pairs(open().iterator()), [
+    ["a", "first"],
+    ["b", "second"],
+  ]);
+});
+
+test("verification checks the current table path while snapshots keep their own files", (t) => {
+  const { db, path, open } = fixture(t, { blockCacheSize: 0 });
+  db.put("key", "original");
+  db.flush();
+  const snapshot = db.snapshot();
+  db.put("key", "current");
+  db.compactRange();
+  db.verifyChecksum();
+
+  const table = file(path, ".rts");
+  const data = readFileSync(table);
+  const replacement = table + ".copy";
+  writeFileSync(replacement, data);
+  flip(replacement, 0);
+  renameSync(replacement, table);
+  assert.throws(() => db.verifyChecksum(), corruption);
+  assert.throws(() => db.compactRange(), { code: "IOError" });
+  assert.equal(snapshot.get("key").toString(), "original");
+  assert.deepEqual(pairs(snapshot.iterator()), [["key", "original"]]);
+  db.close();
+  const reopened = open({ readOnly: true });
+  assert.throws(() => reopened.verifyChecksum(), corruption);
+});
+
+test("failed cursor reads clear the previous row and allow a fresh seek", (t) => {
+  const { db, path } = fixture(t, { blockSize: 1, blockCacheSize: 0 });
+  for (const key of ["a", "b", "c"]) db.put(key, key);
+  db.flush();
+  // One 8-byte header, two bytes of data and a 4-byte checksum per block.
+  flip(file(path, ".rts"), 14);
+  const cursor = db.iterator({ limit: 2 });
+  for (const read of [
+    () => cursor.seekToFirst().next(),
+    () => cursor.seekToLast().prev(),
+    () => cursor.seek("a").seek("b"),
+    () => cursor.seekForPrev("c").seekForPrev("b"),
+  ]) {
+    assert.throws(read, corruption);
+    assert.equal(cursor.valid(), false);
+    assert.throws(() => cursor.key(), { code: "InvalidArgument" });
+    assert.throws(() => cursor.value(), { code: "InvalidArgument" });
+    assert.equal(cursor.seek("c").key().toString(), "c");
+    assert.equal(cursor.seekForPrev("a").value().toString(), "a");
+  }
+});
 
 test("bloom-filtered point reads share a bounded cache and tombstones hide older levels", (t) => {
   const { db, open } = fixture(t, {

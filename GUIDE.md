@@ -63,9 +63,11 @@ for (const [key, value] of db.iterator({
 }
 ```
 
-Combine a prefix with one lower bound (`gt` or `gte`) and one upper bound (`lt` or `lte`). The iterator captures its view at creation. A `for...of` loop closes it on completion or early exit. For manual use, position the cursor with `seekToFirst()`, `seekToLast()`, `seek(key)` for the first key at or above the target, or `seekForPrev(key)` for the last key at or below it. Each seek resets the limit. While `valid()` is true, read `key()` and `value()` and move with `next()` or `prev()` in byte order.
+Combine a prefix with one lower bound (`gt` or `gte`) and one upper bound (`lt` or `lte`). The iterator captures its view at creation. A `for...of` loop closes it on completion or early exit. For manual use, position the cursor with `seekToFirst()`, `seekToLast()`, `seek(key)` for the first key at or above the target, or `seekForPrev(key)` for the last key at or below it. Each seek resets the limit. While `valid()` is true, read `key()` and `value()` and move with `next()` or `prev()` in byte order. A read error clears the current row. Use a fresh seek to position the manual cursor on another readable block.
 
 `db.snapshot()` captures all families. Read with `snapshot.get(key, family)`, `snapshot.iterator(options)` or a `{ snapshot }` read option. A snapshot holds immutable tables and a sorted view of pending records. Closing it releases those references. Iterators created from that snapshot hold their own references.
+
+The first ordered read builds an index of pending records. After small writes, snapshots, transactions and iterators share unchanged pages with earlier views. Repeated writes to the same key contribute one edit to the next view. A bulk load can build a fresh index on its next ordered read.
 
 ## Transactions
 
@@ -91,7 +93,7 @@ The TypeScript storage format uses a checksummed `MANIFEST.rts`, immutable sorte
 - Recovery replays complete records and discards an incomplete final append on writable open. Checksum mismatches raise `Corruption`. Preserve the directory for inspection and restore from a verified checkpoint.
 - `flush()` writes pending data to sorted files, syncs them and atomically publishes the new manifest. Automatic flushing runs before the next write once the memory target or twice that amount of log data has accumulated. A single batch can exceed the buffer target. The batch size estimate has a 1 GiB ceiling.
 - Point reads use per-block Bloom filters and a sparse index. Scans merge ordered sources, preferring the newest copy of each key. `compactRange()` performs a full compaction across all families.
-- `stats()` reports sequence, file sizes, memory estimates, flushes, compactions and cache activity. `latestSequenceNumber` is a `bigint` counting resolved mutations. `verifyChecksum()` checks the manifest, the WAL and all current table blocks, bypassing the block cache.
+- `stats()` reports sequence, file sizes, memory estimates, flushes, compactions and cache activity. `latestSequenceNumber` is a `bigint` counting resolved mutations. `verifyChecksum()` checks the manifest, the WAL and all current table blocks, bypassing the block cache. It also checks that open files still match their directory entries. If verification reports `Corruption`, the handle stops accepting writes. Close it and reopen a verified store to resume writing.
 
 ## Moving data
 

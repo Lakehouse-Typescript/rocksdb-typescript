@@ -1,5 +1,6 @@
 import {
   closeSync,
+  fstatSync,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -8,9 +9,17 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  statSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { check, RocksDBError } from "./common.js";
+
+// An open descriptor still reads the old inode after an atomic replacement.
+export function sameFile(fd: number, path: string) {
+  const opened = fstatSync(fd, { bigint: true });
+  const named = statSync(path, { bigint: true, throwIfNoEntry: false });
+  return named?.dev === opened.dev && named.ino === opened.ino;
+}
 
 export function syncDir(path: string): void {
   if (process.platform === "win32") return;

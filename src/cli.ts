@@ -26,7 +26,10 @@ const help = `Usage: rocksdb-ts --db=DIR [options] COMMAND [arguments]
   --help, -h           Show this help
 
 Ranges include the start and exclude the end. Use -- before arguments
-that start with a dash. Plain keys and values use UTF-8.`;
+that start with a dash. Plain keys and values use UTF-8.
+
+Example:
+  rocksdb-ts --db=./data scan --prefix=order: --max_keys=10`;
 
 function decode(text: string, hex: boolean): Buffer {
   if (!hex) return Buffer.from(text);
@@ -257,9 +260,15 @@ async function main() {
 
 function report(error: unknown) {
   if ((error as NodeJS.ErrnoException)?.code === "EPIPE") return;
-  console.error(
-    `rocksdb-ts: ${error instanceof Error ? error.message : String(error)}`,
-  );
+  let message = error instanceof Error ? error.message : String(error);
+  if (
+    error instanceof TypeError &&
+    "code" in error &&
+    String(error.code).startsWith("ERR_PARSE_ARGS_")
+  ) {
+    message = `${message.split(". To specify a positional argument")[0]}\nRun rocksdb-ts --help for usage.`;
+  }
+  console.error("rocksdb-ts:", message);
   process.exitCode = 1;
 }
 

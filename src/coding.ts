@@ -41,6 +41,16 @@ export function maskCrc(crc: number): number {
   return (((crc >>> 15) | (crc << 17)) + 0xa282ead8) >>> 0;
 }
 
+// Check all possible fragment ends in one pass, including the tag alone.
+export function hasMaskedCrcPrefix(data: Uint8Array, expected: number) {
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    if (maskCrc(~crc) === expected) return true;
+  }
+  return false;
+}
+
 export function varint(n: number): Buffer {
   if (!Number.isSafeInteger(n) || n < 0) {
     throw new RocksDBError(

@@ -172,6 +172,22 @@ test("torn writes roll back to the last complete logical record before appending
   }
 });
 
+test("every cut in a small final append keeps just the preceding record", () => {
+  const pending = encodeBatch(5n, mutations);
+  for (const space of [0, 1, 6, 7, 8, 9, 20, 40, 41, 42]) {
+    const committed = Buffer.alloc(block - 7 - space, 0xab);
+    const start = frameRecord(committed, 0);
+    const tail = frameRecord(pending, start.length);
+    const log = Buffer.concat([start, tail]);
+    for (let cut = start.length; cut < log.length; cut++) {
+      const recovered = readLog(log.subarray(0, cut));
+      assert.equal(recovered.validBytes, start.length);
+      assert.deepEqual(recovered.records, [committed]);
+    }
+    assert.deepEqual(readLog(log).records, [committed, pending]);
+  }
+});
+
 test("a damaged complete record fails recovery even at the end of a log", () => {
   const start = frameRecord(Buffer.alloc(block - 10), 0);
   const log = Buffer.concat([

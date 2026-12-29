@@ -1,12 +1,12 @@
-# RocksDB TypeScript — Ordered key-value storage for Node.js
+# RocksDB TypeScript
 
-Store byte keys in memory or on disk, apply a batch of writes together and read a consistent snapshot while new values arrive. The CLI and TypeScript library share the same local store.
+Write related key-value pairs in one atomic batch, then take a snapshot to keep reading that version as the data changes. The Node.js library works in memory or on disk. You can reopen the same directory from the CLI.
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Features](FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs)
+Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/rocksdb-typescript/blob/main/FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs)
 
 ## Quick start
 
-Use Node.js 22.15+ and a local Linux filesystem with the `flock` utility for persistent databases. The in-memory API runs directly in Node.js.
+For the on-disk example, use a local Linux filesystem with `flock` installed. For the [in-memory snapshot](#read-a-snapshot), just run the first two commands.
 
 From the repository root, write two orders to a new `shop` directory and scan their shared prefix.
 
@@ -17,7 +17,7 @@ node dist/cli.js --db=shop --create_if_missing batchput order:2 Paris order:1 Os
 node dist/cli.js --db=shop scan --prefix=order:
 ```
 
-The scan returns the orders in byte order.
+The batch wrote `order:2` first. The scan returns `order:1` first because it sorts keys by their bytes.
 
 ```text
 order:1 ==> Oslo
@@ -26,7 +26,7 @@ order:2 ==> Paris
 
 ## Read a snapshot
 
-Save this as `snapshot.mjs` in the built checkout and run `node snapshot.mjs`. The snapshot keeps the original destination while the current view shows the update.
+Save this as `snapshot.mjs` in the repository root and run `node snapshot.mjs` after the build. The snapshot still says Oslo after the order’s destination changes to Paris.
 
 ```js
 import { RocksDB } from 'rocksdb-typescript';
@@ -51,7 +51,13 @@ try {
 
 Run [the orders example](examples/orders.mjs) with `node examples/orders.mjs`. It updates a destination and its audit record together, then reopens a checkpoint to verify the result.
 
-The TypeScript engine uses its own working directory format. Use `db.checkpoint(path)` for a TypeScript copy, `db.exportNative(path)` for a fresh directory that native RocksDB can open, and external SST files to move sorted data in either direction. The [storage guide](GUIDE.md) covers durability, locking, transactions, scans and file exchange.
+The TypeScript engine has its own directory format. Choose how to share the data based on what will read it.
+
+- Use `db.checkpoint(path)` to make a copy for the TypeScript engine.
+- Use `db.exportNative(path)` to create a fresh directory for native RocksDB.
+- Exchange sorted data in either direction with external SST files.
+
+The [storage guide](GUIDE.md) covers durability, locking, transactions, scans and file exchange.
 
 ## Development
 
