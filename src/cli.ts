@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { RocksDB, WriteBatch } from "./index.js";
 
-const help = `Usage: rocksdb-ts --db=DIR [options] COMMAND [arguments]
+const invokedName = process.argv[1]?.split(/[\\/]/).pop();
+const cliName =
+  invokedName === "rocksdb-typescript" ? invokedName : "rocksdb-ts";
+
+const help = `Usage: ${cliName} --db=DIR [options] COMMAND [arguments]
 
   put KEY VALUE                  get KEY
   batchput KEY VALUE [...]       multiget KEY [...]
@@ -29,7 +33,7 @@ Ranges include the start and exclude the end. Use -- before arguments
 that start with a dash. Plain keys and values use UTF-8.
 
 Example:
-  rocksdb-ts --db=./data scan --prefix=order: --max_keys=10`;
+  ${cliName} --db=./data scan --prefix=order: --max_keys=10`;
 
 function decode(text: string, hex: boolean): Buffer {
   if (!hex) return Buffer.from(text);
@@ -266,9 +270,9 @@ function report(error: unknown) {
     "code" in error &&
     String(error.code).startsWith("ERR_PARSE_ARGS_")
   ) {
-    message = `${message.split(". To specify a positional argument")[0]}\nRun rocksdb-ts --help for usage.`;
+    message = `${message.split(". To specify a positional argument")[0]}\nRun ${cliName} --help for usage.`;
   }
-  console.error("rocksdb-ts:", message);
+  console.error(`${cliName}:`, message);
   process.exitCode = 1;
 }
 
