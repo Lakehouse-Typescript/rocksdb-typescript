@@ -231,17 +231,50 @@ export class Table implements Source {
     for (let i = 0; i < this.blocks.length; i++) this.load(i, true);
   }
 
-  get(key: Buffer) {
+  private candidate(key: Buffer) {
     const i = firstIndex(
       this.blocks.length,
       (j) => this.blocks[j].last.compare(key) >= 0,
     );
-    if (i === this.blocks.length || !bloom(this.blocks[i].filter, key, false))
-      return undefined;
-    const rows = this.load(i);
+    return i < this.blocks.length && bloom(this.blocks[i].filter, key, false)
+      ? i
+      : -1;
+  }
+
+  private find(rows: Row[], key: Buffer) {
     const row =
       rows[firstIndex(rows.length, (j) => rows[j].key.compare(key) >= 0)];
     return row?.key.equals(key) ? row.value : undefined;
+  }
+
+  get(key: Buffer) {
+    const block = this.candidate(key);
+    if (block !== -1) return this.find(this.load(block), key);
+  }
+
+  /** Resolve each candidate block together, even when it exceeds the cache budget. */
+  getMany(keys: Buffer[], pending: number[], output: (Buffer | undefined)[]) {
+    const groups = new Map<number, number[]>();
+    const missing: number[] = [];
+    for (const index of pending) {
+      const block = this.candidate(keys[index]);
+      if (block === -1) missing.push(index);
+      else {
+        const group = groups.get(block);
+        if (group) group.push(index);
+        else groups.set(block, [index]);
+      }
+    }
+    for (const [block, indices] of groups) {
+      const rows = this.load(block);
+      for (const index of indices) {
+        const value = this.find(rows, keys[index]);
+        if (value === undefined)
+          missing.push(index); // Bloom false positive.
+        else if (value !== null) output[index] = Buffer.from(value);
+      }
+    }
+    return missing;
   }
 
   *scan(range: Bounds, reverse: boolean) {

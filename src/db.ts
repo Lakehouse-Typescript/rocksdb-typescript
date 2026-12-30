@@ -105,7 +105,27 @@ class Core {
 
   multiGet(keys: readonly Bytes[], options: ReadOptions) {
     const { sources } = this.resolve(options.columnFamily, options.snapshot);
-    return keys.map((key) => copy(lookup(sources, bytes(key))));
+    if (keys.length < 2 || !sources.some((source) => source instanceof Table))
+      return keys.map((key) => copy(lookup(sources, bytes(key))));
+    // Borrow Buffer views for this synchronous lookup. Results own their bytes.
+    const inputs = keys.map((key) => (Buffer.isBuffer(key) ? key : bytes(key)));
+    const output: (Buffer | undefined)[] = keys.map(() => undefined);
+    let pending: number[] = [];
+    inputs.forEach((_, i) => pending.push(i));
+    // Only misses reach older sources. A tombstone resolves a key as absent.
+    for (const source of sources) {
+      if (!pending.length) break;
+      if (source instanceof Table)
+        pending = source.getMany(inputs, pending, output);
+      else
+        pending = pending.filter((i) => {
+          const value = source.get(inputs[i]);
+          if (value === undefined) return true;
+          if (value !== null) output[i] = Buffer.from(value);
+          return false;
+        });
+    }
+    return output;
   }
 
   iterator(sources: Source[], options: RangeOptions) {

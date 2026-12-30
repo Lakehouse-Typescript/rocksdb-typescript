@@ -26,6 +26,8 @@ Strings encode as UTF-8. Buffers and other `Uint8Array` inputs preserve their by
 
 `get` returns a `Buffer` or `undefined` for a missing key. `getText` decodes UTF-8. `multiGet` returns results in input order, including repeated keys and misses. `has` distinguishes an empty value from a missing entry.
 
+For disk reads, `multiGet` groups requests by table block and reads each candidate block once per call. Repeated keys receive independent buffers. The temporary groups scale with the number of requested keys, so use batches to bound memory during large lookups.
+
 ```js
 import { RocksDB, WriteBatch } from "rocksdb-typescript";
 

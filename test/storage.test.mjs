@@ -325,6 +325,60 @@ test("bloom-filtered point reads share a bounded cache and tombstones hide older
   assert.equal(other.stats().tableFiles, 0);
 });
 
+test("multiGet reads each candidate block once and respects newer values and tombstones", (t) => {
+  const { db } = fixture(t, { blockSize: 64, blockCacheSize: 0 });
+  const audit = db.createColumnFamily("audit");
+  const keys = Array.from({ length: 96 }, (_, i) => Buffer.of(0, i, 255));
+  const write = new WriteBatch();
+  for (const key of keys) write.put(key, key, audit);
+  db.write(write);
+  db.flush();
+  const pinned = db.snapshot();
+  try {
+    const probes = keys.map((_, i) => keys[(i * 59) % keys.length]);
+    probes.push(probes[0], Buffer.of(255), probes[0]);
+    const start = db.stats().blockCacheMisses;
+    const values = audit.multiGet(probes);
+    const reads = db.stats().blockCacheMisses - start;
+    assert.deepEqual(values, [...probes.slice(0, -2), undefined, probes[0]]);
+    assert.ok(reads > 1);
+    const beforeScan = db.stats().blockCacheMisses;
+    assert.equal([...audit.iterator()].length, keys.length);
+    assert.equal(reads, db.stats().blockCacheMisses - beforeScan);
+    values[0].fill(42);
+    assert.deepEqual(values.at(-1), probes[0]);
+    const joined = Buffer.concat([keys[0], keys[1], keys[2]]);
+    const views = [joined.subarray(3, 6), joined.subarray(0, 3)];
+    const hits = audit.multiGet(views);
+    joined.fill(9);
+    assert.deepEqual(hits, [keys[1], keys[0]]);
+    hits[0].fill(10);
+    assert.deepEqual(audit.get(keys[1]), keys[1]);
+
+    audit.delete(keys[0]);
+    audit.put(keys[1], "newer");
+    db.flush();
+    audit.put(keys[2], "newest");
+    audit.delete(keys[3]);
+    const mixed = [keys[0], keys[1], keys[2], keys[3], keys[4], keys[0]];
+    const expected = [
+      undefined,
+      Buffer.from("newer"),
+      Buffer.from("newest"),
+      undefined,
+      keys[4],
+      undefined,
+    ];
+    assert.deepEqual(audit.multiGet(mixed), expected);
+    db.compactRange();
+    assert.deepEqual(audit.multiGet(mixed), expected);
+    assert.deepEqual(pinned.multiGet(mixed, audit), mixed);
+    assert.equal(db.stats().blockCacheBytes, 0);
+  } finally {
+    pinned.close();
+  }
+});
+
 test("a smaller compaction trigger consumes all files in an overfull tier", (t) => {
   const { db, open } = fixture(t, { compactionTrigger: 8 });
   for (let i = 0; i < 7; i++) {
