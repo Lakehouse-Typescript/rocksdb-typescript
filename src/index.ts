@@ -10,3 +10,5 @@ export { WriteBatch, type FamilyRef } from "./batch.js";
 export { RocksIterator, type Entry, type RangeOptions } from "./ordered.js";
 export { RocksDBError, type Bytes, type ErrorCode } from "./common.js";
 export { readSstFile, writeSstFile } from "./sst.js";
+
+export type DatabaseStats = ReturnType<import("./db.js").RocksDB["stats"]>;

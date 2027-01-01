@@ -2,7 +2,7 @@
 
 Write related key-value pairs in one atomic batch, then take a snapshot to keep reading that version as the data changes. The Node.js library works in memory or on disk. You can reopen the same directory from the CLI.
 
-Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/rocksdb-typescript/blob/main/FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs)
+Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/rocksdb-typescript/blob/main/FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs)
 
 ## Quick start
 
@@ -64,6 +64,18 @@ The [storage guide](GUIDE.md) covers durability, locking, transactions, scans an
 After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `rocksdb-ts`.
 
 With the quick start’s `shop` directory, run `node dist/cli.js --db=shop scan --prefix=order: --max_keys=1`. Compare the first matching key with the complete prefix scan.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `rocksdb-ts` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/rocksdb-ts" --version
+```
 
 ## Development
 

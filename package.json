@@ -2,6 +2,14 @@
   "name": "rocksdb-typescript",
   "version": "0.1.0",
   "description": "Embedded byte-ordered key-value store in TypeScript with atomic writes, snapshots and RocksDB file exchange.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/rocksdb-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/rocksdb-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/rocksdb-typescript/issues"
+  },
   "type": "module",
   "keywords": [
     "rocksdb",
