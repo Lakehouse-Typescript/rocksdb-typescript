@@ -1,6 +1,8 @@
 # RocksDB TypeScript features
 
-[Quick start](README.md#quick-start) · [Snapshot example](README.md#read-a-snapshot)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Guide](GUIDE.md)
+
+[Snapshot example](README.md#read-a-snapshot)
 
 ## Store and retrieve records
 

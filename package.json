@@ -48,6 +48,8 @@
     "examples"
   ],
   "scripts": {
+    "demo": "npm run build && node examples/orders.mjs",
+    "cli": "node dist/cli.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",

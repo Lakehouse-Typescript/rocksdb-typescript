@@ -1,5 +1,9 @@
 # Storage guide
 
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line) · [Features](FEATURES.md)
+
+[Opening a database](#opening-a-database) · [Keys and writes](#keys-and-writes) · [Iteration and snapshots](#iteration-and-snapshots) · [Transactions](#transactions) · [Durability and recovery](#durability-and-recovery) · [Moving data](#moving-data) · [Verification](#verification)
+
 The synchronous API works well for embedded tools and workers. Disk reads, writes, flushes and compaction run on the calling thread. Use a worker thread to keep a busy server's event loop responsive. The [orders example](examples/orders.mjs) covers a complete database lifecycle.
 
 ## Opening a database

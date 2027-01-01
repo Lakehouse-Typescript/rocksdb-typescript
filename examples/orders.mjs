@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
