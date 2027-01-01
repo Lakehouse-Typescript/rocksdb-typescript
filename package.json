@@ -1,6 +1,7 @@
 {
   "name": "rocksdb-typescript",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "Embedded byte-ordered key-value store in TypeScript with atomic writes, snapshots and RocksDB file exchange.",
   "repository": {
     "type": "git",

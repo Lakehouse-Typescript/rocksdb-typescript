@@ -2,7 +2,7 @@
 
 Write related key-value pairs in one atomic batch, then take a snapshot to keep reading that version as the data changes. The Node.js library works in memory or on disk. You can reopen the same directory from the CLI.
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/rocksdb-typescript/blob/main/FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs)
+Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/rocksdb-typescript/blob/main/FEATURES.md) · [Guide](GUIDE.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 

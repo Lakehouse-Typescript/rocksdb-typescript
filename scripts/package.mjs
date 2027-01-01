@@ -17,11 +17,12 @@ try {
   );
   assert.ok(
     archive.files.every(({ path }) =>
-      /^(dist\/|examples\/|README.md$|FEATURES.md$|GUIDE.md$|package.json$)/.test(
+      /^(dist\/|examples\/|README.md$|FEATURES.md$|GUIDE.md$|LICENSE$|package.json$)/.test(
         path,
       ),
     ),
   );
+  assert.ok(archive.files.some(({ path }) => path === "LICENSE"));
   writeFileSync(
     join(root, "package.json"),
     JSON.stringify({ private: true, type: "module" }),
