@@ -130,7 +130,7 @@ class Core {
 
   iterator(sources: Source[], options: RangeOptions) {
     const files = tables(sources);
-    const it = new RocksIterator(
+    const it = RocksIterator.fromSources(
       sources.map((s) => (s instanceof MemTable ? s.freeze() : s)),
       options,
       () => {
@@ -150,7 +150,7 @@ class Core {
       views.set(family.name, { family, sources: family.sources(true) });
       for (const file of family.tables) file.retain();
     }
-    const result = new Snapshot(this, views, () =>
+    const result = Snapshot.fromViews(this, views, () =>
       this.resources.delete(result),
     );
     this.resources.add(result);
@@ -161,7 +161,7 @@ class Core {
     this.writable();
     const snapshot = this.snapshot();
     this.transactions.add(snapshot);
-    const result = new Transaction(this, snapshot, () => {
+    const result = Transaction.fromSnapshot(this, snapshot, () => {
       this.transactions.delete(snapshot);
       const oldest = this.transactions.values().next().value;
       if (!oldest) this.versions.clear();
@@ -307,7 +307,11 @@ export class Snapshot implements Disposable {
   readonly sequence: bigint;
   private closed = false;
   /** @internal */
-  constructor(
+  static fromViews(core: Core, views: Views, release: () => void): Snapshot {
+    return new Snapshot(core, views, release);
+  }
+
+  private constructor(
     private readonly core: Core,
     private readonly views: Views,
     private readonly release: () => void,
@@ -355,7 +359,15 @@ export class Transaction implements Disposable {
   private readonly watched = new Map<Family, Set<string>>();
   private closed = false;
   /** @internal */
-  constructor(
+  static fromSnapshot(
+    core: Core,
+    base: Snapshot,
+    release: () => void,
+  ): Transaction {
+    return new Transaction(core, base, release);
+  }
+
+  private constructor(
     private readonly core: Core,
     private readonly base: Snapshot,
     private readonly release: () => void,
@@ -440,7 +452,11 @@ export class ColumnFamily {
   /** @internal */
   readonly [handle]: Family;
   /** @internal */
-  constructor(
+  static fromFamily(db: RocksDB, family: Family): ColumnFamily {
+    return new ColumnFamily(db, family);
+  }
+
+  private constructor(
     private readonly db: RocksDB,
     family: Family,
   ) {
@@ -569,11 +585,11 @@ export class RocksDB implements Disposable {
     return [...this.core.storage.families.keys()];
   }
   columnFamily(name: string) {
-    return new ColumnFamily(this, this.core.resolve(name).family);
+    return ColumnFamily.fromFamily(this, this.core.resolve(name).family);
   }
   createColumnFamily(name: string) {
     this.core.writable();
-    return new ColumnFamily(this, this.core.storage.create(name));
+    return ColumnFamily.fromFamily(this, this.core.storage.create(name));
   }
   dropColumnFamily(ref: FamilyRef) {
     this.core.writable();

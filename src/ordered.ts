@@ -340,7 +340,15 @@ export class RocksIterator implements Iterable<Entry>, Disposable {
   private remaining: number;
 
   /** @internal */
-  constructor(
+  static fromSources(
+    sources: Source[],
+    options: RangeOptions,
+    release: () => void,
+  ): RocksIterator {
+    return new RocksIterator(sources, options, release);
+  }
+
+  private constructor(
     private sources: Source[],
     options: RangeOptions,
     private readonly release: () => void,
