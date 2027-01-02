@@ -1,4 +1,4 @@
-# RocksDB TypeScript
+# RocksDB TypeScript - Atomic writes and snapshots in a local key-value store
 
 Write related key-value pairs in one atomic batch, then take a snapshot to keep reading that version as the data changes. The Node.js library works in memory or on disk. You can reopen the same directory from the CLI.
 
