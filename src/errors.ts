@@ -1,1 +1,1 @@
-export { RocksDBError, type ErrorCode } from "./common.js";
+export { RocksDBError, type ErrorCode, isRocksDBError } from "./common.js";

@@ -37,3 +37,12 @@ export function check(ok: unknown, message: string): asserts ok {
 export function integrity(ok: unknown, message: string): asserts ok {
   if (!ok) throw new RocksDBError("Corruption", message);
 }
+
+export function isRocksDBError<Value extends RocksDBError['code']>(
+  error: unknown, code: Value, ...others: Value[]
+): error is RocksDBError & { readonly code: Value };
+export function isRocksDBError(error: unknown, ...codes: RocksDBError['code'][]): error is RocksDBError;
+export function isRocksDBError(error: unknown, ...codes: RocksDBError['code'][]): error is RocksDBError {
+  return error instanceof RocksDBError &&
+    (codes.length === 0 || codes.includes(error.code));
+}
